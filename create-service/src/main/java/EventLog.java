@@ -1,4 +1,3 @@
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.LinkedHashMap;
@@ -8,23 +7,18 @@ import java.util.Map;
 import com.apicatalog.jcs.Jcs;
 import com.apicatalog.multibase.Multibase;
 import com.apicatalog.multicodec.codec.MultihashCodec;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.java.JavaAdapter;
 
 class EventLog {
 
     public static String methodSpecificId(Map<String, Object> document) {
 
         try {
-            var c14n = Jcs.canonize(document, JavaAdapter.instance());
+            var c14n = Jcs.canonize(document);
 
-            var hash = MessageDigest.getInstance("SHA3-256").digest(c14n.getBytes(StandardCharsets.UTF_8));
+            var hash = MessageDigest.getInstance("SHA3-256").digest(c14n);
 
             return Multibase.BASE_58_BTC.encode(
                     MultihashCodec.SHA3_256.encode(hash));
-
-        } catch (TreeIOException e) {
-            throw new IllegalArgumentException(e);
 
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

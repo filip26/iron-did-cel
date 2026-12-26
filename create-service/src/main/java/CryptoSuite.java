@@ -1,5 +1,4 @@
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -10,10 +9,9 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.function.Function;
 
+import com.apicatalog.crypto.gc.kms.KmsAsymmetricSigner;
 import com.apicatalog.jcs.Jcs;
 import com.apicatalog.multibase.Multibase;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.java.JavaAdapter;
 import com.google.cloud.kms.v1.KeyManagementServiceClient;
 import com.google.cloud.kms.v1.PublicKey;
 
@@ -57,21 +55,21 @@ class CryptoSuite {
         case EC_SIGN_P256_SHA256 -> new CryptoSuite(
                 "ecdsa-jcs-2019",
                 32,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newP256Instance(publicKey.getName(), kms)::sign,
                 "SHA-256",
                 Multibase.BASE_58_BTC::encode);
 
         case EC_SIGN_P384_SHA384 -> new CryptoSuite(
                 "ecdsa-jcs-2019",
                 48,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newP384Instance(publicKey.getName(), kms)::sign,
                 "SHA-384",
                 Multibase.BASE_58_BTC::encode);
 
         case EC_SIGN_ED25519 -> new CryptoSuite(
                 "eddsa-jcs-2022",
                 32,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newEd25519Instance(publicKey.getName(), kms)::sign,
                 "SHA-256",
                 Multibase.BASE_58_BTC::encode);
 
@@ -79,21 +77,21 @@ class CryptoSuite {
         case PQ_SIGN_SLH_DSA_SHA2_128S -> new CryptoSuite(
                 "slhdsa128-jcs-2024",
                 32,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newInstance(publicKey.getAlgorithm(), publicKey.getName(), kms)::sign,
                 "SHA-256",
                 Multibase.BASE_64_URL::encode);
 
         case PQ_SIGN_ML_DSA_44 -> new CryptoSuite(
                 "mldsa44-jcs-2024",
                 1312,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newInstance(publicKey.getAlgorithm(), publicKey.getName(), kms)::sign,
                 "SHA-256",
                 Multibase.BASE_64_URL::encode);
 
         case PQ_SIGN_ML_DSA_87 -> new CryptoSuite(
                 "mldsa87-jcs-2024",
                 2592,
-                KmsAsymericSigner.getInstance(publicKey, kms),
+                KmsAsymmetricSigner.newInstance(publicKey.getAlgorithm(), publicKey.getName(), kms)::sign,
                 "SHA-512", // Level 5 security usually pairs with SHA-512
                 Multibase.BASE_64_URL::encode);
 
@@ -176,8 +174,7 @@ class CryptoSuite {
     public Map<String, String> sign(Map<String, Object> document, String method) throws SignatureException {
 
         try {
-            var canonicalDocument = Jcs.canonize(document, JavaAdapter.instance())
-                    .getBytes(StandardCharsets.UTF_8);
+            var canonicalDocument = Jcs.canonize(document);
 
             var created = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
             var nonce = generateNonce(32);
@@ -197,9 +194,6 @@ class CryptoSuite {
 
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
-
-        } catch (TreeIOException e) {
-            throw new IllegalArgumentException(e);
         }
     }
 

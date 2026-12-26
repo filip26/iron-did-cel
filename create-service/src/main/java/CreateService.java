@@ -8,19 +8,18 @@ import java.util.concurrent.ExecutionException;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-import com.apicatalog.tree.io.jakarta.JakartaGenerator;
-import com.apicatalog.tree.io.java.JavaAdapter;
+import com.apicatalog.crypto.gc.kms.KmsPublicKeyExporter;
+import com.apicatalog.tree.io.Tree;
+import com.apicatalog.tree.io.jakarta.JakartaEmitter;
 import com.google.api.core.ApiFuture;
 import com.google.api.core.ApiFutures;
 import com.google.cloud.ServiceOptions;
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
-import com.google.cloud.kms.v1.GetPublicKeyRequest;
 import com.google.cloud.kms.v1.KeyManagementServiceClient;
 import com.google.cloud.kms.v1.KeyRingName;
 import com.google.cloud.kms.v1.PublicKey;
-import com.google.cloud.kms.v1.PublicKey.PublicKeyFormat;
 import com.google.common.util.concurrent.MoreExecutors;
 
 import jakarta.json.Json;
@@ -149,9 +148,8 @@ public class CreateService implements HttpFunction {
             response.setContentType("application/json");
 
             // serialize as JSON
-            try (final var gen = JSON_GENERATOR_FACTORY.createGenerator(response.getOutputStream())) {
-                final var writer = new JakartaGenerator(gen);
-                writer.node(log, JavaAdapter.instance());
+            try (final var gen = JakartaEmitter.newEmitter(response.getOutputStream(), JSON_GENERATOR_FACTORY)) {
+                Tree.write(log, gen);
             }
 
         } catch (IllegalArgumentException e) {
@@ -183,18 +181,10 @@ public class CreateService implements HttpFunction {
             final var resourceName = kmsKeyRing.toString() + "/cryptoKeys/" + kmsKeyResource.substring("kms:".length());
 
             futureMap.put(kmsKeyResource, ApiFutures.transform(
-                    kms
-                            .getPublicKeyCallable()
-                            .futureCall(GetPublicKeyRequest.newBuilder()
-                                    .setName(resourceName)
-                                    .setPublicKeyFormat(
-                                            isPostQuantum
-                                                    ? PublicKeyFormat.NIST_PQC
-                                                    : PublicKeyFormat.PUBLIC_KEY_FORMAT_UNSPECIFIED)
-                                    .build()),
+                    KmsPublicKeyExporter.getPublicKeyAsync(resourceName, isPostQuantum, kms),
                     publicKey -> {
 
-                        var publicKeyMultibase = PublicKeyExporter.publicMultikey(publicKey);
+                        var publicKeyMultibase = KmsPublicKeyExporter.toMultibase(publicKey);
 
                         return Map.entry(
                                 kmsKeyResource,
@@ -202,9 +192,7 @@ public class CreateService implements HttpFunction {
                                         Map.entry(
                                                 kmsKey.get("id") != null
                                                         ? kmsKey.get("id")
-                                                        : "#" + PublicKeyExporter.fingerprint(
-                                                                publicKey,
-                                                                publicKeyMultibase),
+                                                        : "#vm",
                                                 publicKeyMultibase),
                                         publicKey));
                     },

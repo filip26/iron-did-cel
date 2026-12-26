@@ -1,7 +1,6 @@
 package com.apicatalog.cel.witness.verifier;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.math.BigInteger;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
